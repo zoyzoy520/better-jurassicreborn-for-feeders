@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    { "item": "minecraft:fishing_rod" },
+    { "item": "minecraft:spider_eye" }
+  ],
+  "result": { "count": 1, "id": "jr_tame_all:spider_eye_stick" }
+}

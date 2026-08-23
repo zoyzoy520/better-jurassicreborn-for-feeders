@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    { "item": "minecraft:fishing_rod" },
+    { "item": "minecraft:cod" }
+  ],
+  "result": { "count": 1, "id": "jr_tame_all:fish_stick" }
+}

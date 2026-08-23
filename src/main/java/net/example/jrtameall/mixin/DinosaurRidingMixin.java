@@ -12,10 +12,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.example.jrtameall.SeatOffsets;
+import net.example.jrtameall.item.RidingStickItem;
 import net.vit.jurassicreborn.common.entities.CrocodileDinosaurEntity;
 import net.vit.jurassicreborn.common.entities.DinosaurEntity;
 import net.vit.jurassicreborn.common.entities.FlyingDinosaurEntity;
@@ -81,9 +81,9 @@ public abstract class DinosaurRidingMixin extends PathfinderMob {
         return this.getFirstPassenger() instanceof Player player ? player : null;
     }
 
-    /** Constant forward (pig-style); zero input when not holding the carrot = stationary. */
+    /** Constant forward (pig-style); zero input when not holding a diet-matching riding stick = stationary. */
     protected Vec3 getRiddenInput(Player player, Vec3 travelVector) {
-        if (!player.isHolding(Items.CARROT_ON_A_STICK)) {
+        if (!jr_tame_all$isHoldingRidingStick(player)) {
             return Vec3.ZERO;
         }
         if (this.isInWater() && (this.isMarineCreature()
@@ -154,7 +154,7 @@ public abstract class DinosaurRidingMixin extends PathfinderMob {
         boolean airborneFlight = (Object) this instanceof FlyingDinosaurEntity flying
                 && !flying.isTouchingGround() && !this.isInWater();
         if ((aquaticRide || airborneFlight)
-                && player.isHolding(Items.CARROT_ON_A_STICK)) {
+                && jr_tame_all$isHoldingRidingStick(player)) {
             // isClientSide guards the client-only LocalPlayer link so a
             // dedicated server never resolves the class.
             double accel = this.level().isClientSide
@@ -170,7 +170,7 @@ public abstract class DinosaurRidingMixin extends PathfinderMob {
         if (this.level().isClientSide
                 && player instanceof net.minecraft.client.player.LocalPlayer local
                 && local.input.jumping
-                && player.isHolding(Items.CARROT_ON_A_STICK)) {
+                && jr_tame_all$isHoldingRidingStick(player)) {
             if ((Object) this instanceof FlyingDinosaurEntity flying
                     && flying.isTouchingGround() && !this.isInWater()) {
                 this.setDeltaMovement(this.getDeltaMovement().add(0.0D, 0.5D, 0.0D));
@@ -236,12 +236,23 @@ public abstract class DinosaurRidingMixin extends PathfinderMob {
         return this.position().add(0.0D, seatY, 0.0D);
     }
 
-    // --- Mount gate: carrot-on-a-stick right click ---
+    // --- Mount gate: diet-matching riding stick right click ---
+
+    /**
+     * True while the player holds any stick accepted by this dinosaur's diet
+     * (main or off hand) - keeps the vanilla isHolding semantics used by the
+     * movement hooks.
+     */
+    private boolean jr_tame_all$isHoldingRidingStick(Player player) {
+        DinosaurEntity self = (DinosaurEntity) (Object) this;
+        return RidingStickItem.isRidingStickFor(player.getMainHandItem(), self)
+                || RidingStickItem.isRidingStickFor(player.getOffhandItem(), self);
+    }
 
     @Inject(method = "mobInteract(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
             at = @At("HEAD"), cancellable = true)
     private void jr_tame_all$mountGate(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
-        if (!player.getItemInHand(hand).is(Items.CARROT_ON_A_STICK)) {
+        if (!RidingStickItem.isRidingStickFor(player.getItemInHand(hand), (DinosaurEntity) (Object) this)) {
             return;
         }
         if (hand != InteractionHand.MAIN_HAND || player.isCrouching() || this.isVehicle() || this.isCarcass()) {

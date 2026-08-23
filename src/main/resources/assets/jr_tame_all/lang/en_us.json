@@ -1,3 +1,11 @@
 {
-  "item.jr_tame_all.taming_stick": "Taming Stick"
+  "item.jr_tame_all.taming_stick": "Taming Stick",
+  "item.jr_tame_all.potato_stick": "Potato Stick",
+  "item.jr_tame_all.wheat_stick": "Wheat Stick",
+  "item.jr_tame_all.apple_stick": "Apple Stick",
+  "item.jr_tame_all.spider_eye_stick": "Spider Eye Stick",
+  "item.jr_tame_all.beef_stick": "Beef Stick",
+  "item.jr_tame_all.mutton_stick": "Mutton Stick",
+  "item.jr_tame_all.pork_stick": "Pork Stick",
+  "item.jr_tame_all.fish_stick": "Fish Stick"
 }

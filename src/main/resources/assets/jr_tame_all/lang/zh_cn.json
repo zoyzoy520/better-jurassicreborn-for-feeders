@@ -1,3 +1,11 @@
 {
-  "item.jr_tame_all.taming_stick": "驯服棒"
+  "item.jr_tame_all.taming_stick": "驯服棒",
+  "item.jr_tame_all.potato_stick": "马铃薯钓竿",
+  "item.jr_tame_all.wheat_stick": "小麦钓竿",
+  "item.jr_tame_all.apple_stick": "苹果钓竿",
+  "item.jr_tame_all.spider_eye_stick": "蜘蛛眼钓竿",
+  "item.jr_tame_all.beef_stick": "牛肉钓竿",
+  "item.jr_tame_all.mutton_stick": "羊肉钓竿",
+  "item.jr_tame_all.pork_stick": "猪肉钓竿",
+  "item.jr_tame_all.fish_stick": "鳕鱼钓竿"
 }

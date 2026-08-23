@@ -1,5 +1,6 @@
 package net.example.jrtameall;
 
+import net.example.jrtameall.item.RidingStickItem;
 import net.example.jrtameall.item.TamingStickItem;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -7,6 +8,7 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.vit.jurassicreborn.common.entities.EntityUtils.FoodType;
 
 /**
  * JR Tame All - unlocks the imprinting (taming) system for ALL Jurassic Reborn
@@ -22,15 +24,44 @@ public class JRTameAll {
     public static final DeferredItem<TamingStickItem> TAMING_STICK =
             ITEMS.registerItem("taming_stick", TamingStickItem::new);
 
+    // --- Diet-specific riding sticks (1.3.1-beta): crafted from a vanilla
+    // fishing rod plus the matching food; each works only on dinosaurs whose
+    // diet accepts its food type (mixed diets accept every matching stick).
+
+    public static final DeferredItem<RidingStickItem> POTATO_STICK =
+            ITEMS.registerItem("potato_stick", p -> new RidingStickItem(p, FoodType.PLANT));
+    public static final DeferredItem<RidingStickItem> WHEAT_STICK =
+            ITEMS.registerItem("wheat_stick", p -> new RidingStickItem(p, FoodType.PLANT));
+    public static final DeferredItem<RidingStickItem> APPLE_STICK =
+            ITEMS.registerItem("apple_stick", p -> new RidingStickItem(p, FoodType.PLANT));
+    public static final DeferredItem<RidingStickItem> SPIDER_EYE_STICK =
+            ITEMS.registerItem("spider_eye_stick", p -> new RidingStickItem(p, FoodType.INSECT));
+    public static final DeferredItem<RidingStickItem> BEEF_STICK =
+            ITEMS.registerItem("beef_stick", p -> new RidingStickItem(p, FoodType.MEAT));
+    public static final DeferredItem<RidingStickItem> MUTTON_STICK =
+            ITEMS.registerItem("mutton_stick", p -> new RidingStickItem(p, FoodType.MEAT));
+    public static final DeferredItem<RidingStickItem> PORK_STICK =
+            ITEMS.registerItem("pork_stick", p -> new RidingStickItem(p, FoodType.MEAT));
+    public static final DeferredItem<RidingStickItem> FISH_STICK =
+            ITEMS.registerItem("fish_stick", p -> new RidingStickItem(p, FoodType.FISH, FoodType.FILTER));
+
     public JRTameAll(IEventBus modBus) {
         ITEMS.register(modBus);
         modBus.addListener(this::addCreative);
     }
 
-    /** Puts the taming stick in the vanilla Tools & Utilities creative tab. */
+    /** Puts the taming stick and riding sticks in the vanilla Tools & Utilities creative tab. */
     private void addCreative(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(TAMING_STICK.get());
+            event.accept(POTATO_STICK.get());
+            event.accept(WHEAT_STICK.get());
+            event.accept(APPLE_STICK.get());
+            event.accept(SPIDER_EYE_STICK.get());
+            event.accept(BEEF_STICK.get());
+            event.accept(MUTTON_STICK.get());
+            event.accept(PORK_STICK.get());
+            event.accept(FISH_STICK.get());
         }
     }
 }
