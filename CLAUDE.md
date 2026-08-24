@@ -29,16 +29,18 @@ JAVA_HOME="C:\Users\Mzdb\.jdks\ms-17.0.19" ./gradlew runClient  # 后台启动,m
 - `defaultRequire: 1` 生效,注入点若随 JR/原版更新失效 → 崩溃,这是特性不是 bug
 - 同一目标类可被多个 mixin 注入,但方法签名冲突的辅助方法要改名(`jr_tame_all$` 前缀)
 
-## 骑乘系统架构(1.3.0)
+## 骑乘系统架构(1.3.0,1.3.2-beta 改为马式)
 
-**移动执行模型**:`travel` 只在骑手客户端执行(`isControlledByLocalInstance` = 本地玩家),服务端经 ServerboundMoveVehiclePacket 收位置。因此:移动逻辑放 travel/覆写钩子(客户端);服务端状态逻辑(唤醒、清目标、nav.stop、水下呼吸)放 `tickRidden`(双端都调用)。`LocalPlayer.input.jumping` 是客户端独有 → 引用前必须 `level().isClientSide &&` 短路,否则专用服务器链接类崩溃。
+**移动执行模型**:`aiStep` 中 `getControllingPassenger() instanceof Player` → `travelRidden`(双端都跑);`travelRidden` 内 `getRiddenInput` → `tickRidden` → `isControlledByLocalInstance()` 才 `setSpeed(getRiddenSpeed); travel(vec3)`(真移动仅骑手客户端,服务端等 ServerboundMoveVehiclePacket 收位置)。**`travel(vec3)` 的参数就是 getRiddenInput 的结果**——FlyingRidingMixin 空中接管直接消费该 travelVector,是唯一的输入源。服务端状态逻辑(唤醒、清目标、nav.stop、水下呼吸)放 `tickRidden`(双端调用)。`LocalPlayer.input.jumping`/`JRKeys.DESCEND` 是客户端独有 → 引用前必须 `level().isClientSide &&` 短路,否则专用服务器链接类崩溃。
+
+**ver-1.3.2-beta 输入语义**(共识约定,多处复现):马式输入,无横移——`getRiddenInput` 返回 `(0, y, z)`;`z = player.zza`(`<=0 → *0.25F` 后退减速);无键=静止(无钓竿 → Vec3.ZERO,完全不可操纵)。垂直:水中(marine/penguin/croc/翼龙)或翼龙空中,客户端上空格 `y=+6.25`、左 Ctrl(新注册按键 `JRKeys.DESCEND`,与默认左 Ctrl 疾跑键有叠加,见注释)`y=-6.25`。疾跑=原版双击 W:`player.isSprinting()`;**必须有一并 merge 进 DinosaurEntity 的 `canSprint()` 覆写**(`Entity.canSprint` 默认 false,`LocalPlayer.canStartSprinting → vehicleCanSprint(vehicle) = vehicle.canSprint() && isControlledByLocalInstance`,javap 确认 JR 全继承链无 canSprint)。
 
 五个注册 mixin 分工:
-- `DinosaurRidingMixin`(@Mixin DinosaurEntity):五个钩子覆写 + 上马门槛(mobInteract HEAD 注入,客户端宽松校验、服务端全量校验:主人/成年>75%/宽度≥猪/水生必须在水里)+ 死亡播种 fallDistance
+- `DinosaurRidingMixin`(@Mixin DinosaurEntity):六个钩子覆写(getControllingPassenger/getRiddenInput/getRiddenSpeed/tickRidden/getPassengerRidingPosition/**canSprint**)+ 上马门槛(mobInteract HEAD 注入,客户端宽松校验、服务端全量校验:主人/成年>75%/宽度≥猪/水生必须在水里)+ 死亡播种 fallDistance;tickRidden 里有水中加速驱动(0.025,疾跑 0.10——空格加速已废除)
 - `DinosaurRidingTravelMixin`:travel 内 `canDinoSwim()` 骑乘时强制 true(陆地恐龙入水不走 JR 沉水分支)
 - `DinosaurRidingStateMixin`:SIT/睡眠/战斗目标/immobile 守卫 + 内部嵌套 FlyingStateMixin(翼龙 isImmobile)
-- `MarineRidingMixin`(@Mixin 四个目标,嵌套类):Swimming/Amphibian/Penguin 的 `isCarcass()` 骑乘时强制 true(跳过 JR 服务端阻尼下沉,落入原版水中 travel,俯仰生效);Crocodile 的 `isBaskingNow()` 强制 false
-- `FlyingRidingMixin`:空中 travel 全接管(原版飞行分支不消费 input)+ SIT 禁飞行动画/禁起飞(startTakeOff HEAD 拦截,因为 JR 的 AIStartFlying goal 不检查 SIT)
+- `MarineRidingMixin`(@Mixin 四个目标,嵌套类):Swimming/Amphibian/Penguin 的 `isCarcass()` 骑乘时强制 true(跳过 JR 服务端阻尼下沉,落入原版水中 travel,空格/Ctrl 升降经由 input.y);Crocodile 的 `isBaskingNow()` 强制 false
+- `FlyingRidingMixin`:空中 travel 全接管 —— `moveRelative(getSpeed(), travelVector)` + 垂直 `clamp(y*0.91, ±0.8)`(**0.91 衰减必须**:骑乘时翼龙无重力 `noGravity = !isTouchingGround && !takingOff && !shouldLand`,不衰减则松开空格后永保持垂直速度);无钓竿 → 不接管,走 JR 原空中分支滑行悬停;+ SIT 禁飞行动画/禁起飞(startTakeOff HEAD 拦截,因为 JR 的 AIStartFlying goal 不检查 SIT)
 
 **座位高度**:`getPassengerRidingPosition` 公式 = `max(bbHeight*0.6, 0.45) + 尺寸档位(1.5/3.0) + SeatOffsets 手工调校值`。SeatOffsets 是按物种手工调的表(每个条目有注释记录调整历史)。
 

@@ -15,6 +15,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.example.jrtameall.SeatOffsets;
+import net.example.jrtameall.client.JRKeys;
 import net.example.jrtameall.item.RidingStickItem;
 import net.vit.jurassicreborn.common.entities.CrocodileDinosaurEntity;
 import net.vit.jurassicreborn.common.entities.DinosaurEntity;
@@ -81,87 +82,105 @@ public abstract class DinosaurRidingMixin extends PathfinderMob {
         return this.getFirstPassenger() instanceof Player player ? player : null;
     }
 
-    /** Constant forward (pig-style); zero input when not holding a diet-matching riding stick = stationary. */
+    /**
+     * ver-1.3.2-beta: vanilla gate for the double-tap-W sprint while riding.
+     * LocalPlayer.canStartSprinting() requires vehicleCanSprint(vehicle) =
+     * vehicle.canSprint() && vehicle.isControlledByLocalInstance(), and
+     * Entity.canSprint() defaults to false - without this the player can never
+     * start sprinting on a dinosaur. javap-verified: no canSprint declaration
+     * exists anywhere in the JR hierarchy, so the merge is conflict-free.
+     * No stick check: without the stick the RiddenInput is ZERO, so a
+     * sprinting rider moves nothing.
+     */
+    public boolean canSprint() {
+        return this.getControllingPassenger() instanceof Player;
+    }
+
+    /**
+     * ver-1.3.2-beta horse-style input (no strafe): W walks forward, S backs
+     * up slowly (0.25x, like the vanilla horse), turning is the player's yaw
+     * (tickRidden syncs the rotation). No key = stationary (no more pig-style
+     * constant forward). Zero input when not holding a diet-matching riding
+     * stick = uncontrollable.
+     *
+     * Water and flight get vertical control instead of the old pitch control:
+     * space climbs, left ctrl descends (y = +/-6.25, the M3/M4 tuning value).
+     * The client reads these keys; the server (and the unridden side) keeps
+     * y = 0.
+     */
     protected Vec3 getRiddenInput(Player player, Vec3 travelVector) {
         if (!jr_tame_all$isHoldingRidingStick(player)) {
             return Vec3.ZERO;
         }
-        if (this.isInWater() && (this.isMarineCreature()
+        float z = player.zza;
+        if (z <= 0.0F) {
+            z *= 0.25F;
+        }
+        double y = 0.0D;
+        boolean inWater = this.isInWater();
+        boolean flying = (Object) this instanceof FlyingDinosaurEntity;
+        // Vertical input applies to: anything aquatic (marine + penguin + croc,
+        // fliers swimming included) and fliers airborne. Land dinos never get
+        // vertical (kept from 1.3.0).
+        boolean vertEnabled = (inWater && (this.isMarineCreature()
                 || (Object) this instanceof PenguinDinosaurEntity
-                || (Object) this instanceof CrocodileDinosaurEntity)) {
-            // M3/M5: aquatic riding - pitch controls dive/climb (y component),
-            // boosted 6.25x (2.5x of the previous 2.5x) per test feedback.
-            // Penguin/crocodile ride the same vanilla water travel path (their
-            // JR sink/target branches are neutralized while ridden), so the
-            // same input.y gives them pitch-controlled up/down too.
-            float pitch = player.getXRot() * (float) (Math.PI / 180.0);
-            return new Vec3(0.0D, -Math.sin(pitch) * 6.25D, 1.0D);
+                || (Object) this instanceof CrocodileDinosaurEntity
+                || flying))
+                || (flying && !((FlyingDinosaurEntity) (Object) this).isTouchingGround() && !inWater);
+        if (vertEnabled && this.level().isClientSide
+                && player instanceof net.minecraft.client.player.LocalPlayer local) {
+            if (local.input.jumping) {
+                y = 6.25D;                       // space = climb (water & flight)
+            } else if (JRKeys.DESCEND.isDown()) {
+                y = -6.25D;                      // left ctrl = descend/dive
+            }
         }
-        if ((Object) this instanceof FlyingDinosaurEntity flying && !flying.isTouchingGround()) {
-            // M4: flight riding - pitch controls climb/dive while airborne.
-            // On the ground the flying branch below is used (pig-style).
-            float pitch = player.getXRot() * (float) (Math.PI / 180.0);
-            return new Vec3(0.0D, -Math.sin(pitch) * 6.25D, 1.0D);
-        }
-        return new Vec3(0.0D, 0.0D, 1.0D);
+        return new Vec3(0.0D, y, (double) z);
     }
 
-    /** Ride speed = the dinosaur's configured max speed (age-interpolated x genetics). */
+    /**
+     * ver-1.3.2-beta: walk at 0.5x of the dino's max speed, sprint (vanilla
+     * double-tap W / keySprint) at 1.25x (the old space-hold boost value).
+     * Fliers cruise at full base speed while off the ground (M4 parity: the
+     * old air speed never went through a sprint check); fliers on the ground
+     * get the same land formula. getRiddenSpeed is only evaluated on the
+     * rider's client (isControlledByLocalInstance), and player.isSprinting()
+     * is synced to the server anyway.
+     *
+     * NOTE: the water sprint does NOT go through this value - vanilla derives
+     * water acceleration from WATER_MOVEMENT_EFFICIENCY, which JR zeroes on
+     * marine dinosaurs; the water sprint drive lives in tickRidden.
+     */
     protected float getRiddenSpeed(Player player) {
-        // NOTE: the M3 water sprint does NOT go through this value. Vanilla
-        // derives water acceleration from WATER_MOVEMENT_EFFICIENCY, which JR
-        // zeroes on marine dinosaurs, so speed is ignored in water entirely.
-        // The sprint acceleration lives in tickRidden instead.
         float base = (float) this.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        if ((Object) this instanceof FlyingDinosaurEntity flying) {
-            // M4 feedback: fliers walk at half speed on the ground. In the air
-            // the tickRidden acceleration drives speed, not this value.
-            if (flying.isTouchingGround()) {
-                return base * 0.5F;
-            }
-            return base;
+        boolean sprinting = player.isSprinting();
+        if ((Object) this instanceof FlyingDinosaurEntity flying && !flying.isTouchingGround()) {
+            return base * (sprinting ? 1.25F : 1.0F);
         }
-        // M5: land dinosaurs - half speed at rest, 1.25x while holding jump.
-        // Jump state is client-only (LocalPlayer); the server gets the rest
-        // value, which is fine because movement runs on the rider's client.
-        // The isClientSide guard short-circuits before the client-only class
-        // link so dedicated servers never resolve LocalPlayer.
-        if (this.level().isClientSide
-                && player instanceof net.minecraft.client.player.LocalPlayer local
-                && local.input.jumping) {
-            return base * 1.25F;
-        }
-        return base * 0.5F;
+        return base * (sprinting ? 1.25F : 0.5F);
     }
 
     /** Steering sync (pig pattern) + server-side state corrections. */
     protected void tickRidden(Player player, Vec3 travelVector) {
         this.setRot(player.getYRot(), player.getXRot() * 0.5F);
         this.yRotO = this.yBodyRot = this.yHeadRot = this.getYRot();
-        // M3/M4: aquatic + flight riding - extra forward acceleration. In
-        // water the speed attribute is ignored entirely (WATER_MOVEMENT_EFFICIENCY
-        // is 0.0 on JR marine dinosaurs); in the air JR's flight travel never
-        // consumes ridden input, so the horizontal component is driven here too.
-        // Baseline is 0.025 accel; holding jump gives 4x that (0.10). Requires
-        // the carrot so a stationary rider (no carrot) does not drift. Jump state
-        // exists only on the client (LocalPlayer), which is fine - travel also
-        // only runs on the rider's client; the server takes positions from packets.
-        // Same "aquatic ride" set as getRiddenInput: marine creatures plus
-        // penguin/crocodile (they ride the same vanilla water travel path).
+        // M3 aquatic riding: extra forward drive. In water the speed attribute
+        // is ignored entirely (WATER_MOVEMENT_EFFICIENCY is 0.0 on JR marine
+        // dinosaurs), so horizontal motion comes from this accel plus the
+        // vanilla water-branch moveRelative. Baseline 0.025, sprint (double-tap
+        // W) 4x that (0.10) - the old space-hold boost, re-keyed. Requires the
+        // stick so a rider without it does not drift. The air drive is NOT here
+        // any more (1.3.2-beta): it lives in the FlyingRidingMixin takeover via
+        // the same travelVector, so driving twice would double the air speed.
+        // travelVector is getRiddenInput's result: x is always 0 (no strafe),
+        // z carries forward/backpedal; server-side this is wiped by
+        // travelRidden's non-local branch, so it is harmless there.
         boolean aquaticRide = this.isInWater() && (this.isMarineCreature()
                 || (Object) this instanceof PenguinDinosaurEntity
                 || (Object) this instanceof CrocodileDinosaurEntity);
-        boolean airborneFlight = (Object) this instanceof FlyingDinosaurEntity flying
-                && !flying.isTouchingGround() && !this.isInWater();
-        if ((aquaticRide || airborneFlight)
-                && jr_tame_all$isHoldingRidingStick(player)) {
-            // isClientSide guards the client-only LocalPlayer link so a
-            // dedicated server never resolves the class.
-            double accel = this.level().isClientSide
-                    && player instanceof net.minecraft.client.player.LocalPlayer local
-                    && local.input.jumping ? 0.10D : 0.025D;
-            float yaw = this.getYRot() * (float) (Math.PI / 180.0);
-            this.setDeltaMovement(this.getDeltaMovement().add(-Mth.sin(yaw) * accel, 0.0D, Mth.cos(yaw) * accel));
+        if (aquaticRide && jr_tame_all$isHoldingRidingStick(player)) {
+            double accel = player.isSprinting() ? 0.10D : 0.025D;
+            this.moveRelative((float) accel, new Vec3(0.0D, 0.0D, travelVector.z));
         }
         // M4: takeoff hop - while riding a ground-standing flier, jump lifts
         // it off. Once airborne noGravity takes over (tick() sets it because

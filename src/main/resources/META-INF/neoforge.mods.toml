@@ -4,8 +4,8 @@ license="MIT"
 
 [[mods]]
 modId="jr_tame_all"
-version="1.3.1-beta"
-displayName="Jurassic Reborn Tame All"
+version="1.3.2-beta"
+displayName="Useful_jrDinosaur_Taming"
 description='''
 Unlocks the imprinting (taming) system for ALL Jurassic Reborn dinosaur species.
 Every hatched dinosaur imprints on the player who hatches it, and all species defend their owner.
@@ -27,6 +27,11 @@ plus the matching food - potato/wheat/apple sticks for herbivores, a spider eye
 stick for insect eaters, beef/mutton/pork sticks for carnivores and a fish stick
 for fish/eukaryotes/filter feeders. Diets with multiple food types (e.g. fish+meat)
 accept every matching stick.
+1.3.2-beta reworks riding to horse-style: the dinosaur no longer walks by itself -
+W walks forward and S backs up slowly, and turning follows the player's view; the
+diet stick is still required to steer at all. Aquatic and flying mounts climb with
+space and descend with left ctrl (rebindable) instead of view pitch, and the old
+space-hold speed boost becomes the vanilla sprint: double-tap W.
 '''
 
 [[dependencies.jr_tame_all]]
