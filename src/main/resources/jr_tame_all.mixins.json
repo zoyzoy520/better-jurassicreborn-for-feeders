@@ -18,6 +18,7 @@
     "PetrifiedLogLuckMixin",
     "TamedMetabolismMixin",
     "DinosaurRidingMixin",
+    "DinosaurJumpHelperMixin",
     "DinosaurRidingTravelMixin",
     "DinosaurRidingStateMixin",
     "MarineRidingMixin",

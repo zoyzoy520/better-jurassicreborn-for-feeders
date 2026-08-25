@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -14,14 +15,18 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import com.github.alexthe666.citadel.animation.Animation;
 import net.example.jrtameall.SeatOffsets;
 import net.example.jrtameall.client.JRKeys;
 import net.example.jrtameall.item.RidingStickItem;
+import net.minecraft.sounds.SoundEvent;
+import net.vit.jurassicreborn.client.render.entity.animation.EntityAnimation;
 import net.vit.jurassicreborn.common.entities.CrocodileDinosaurEntity;
 import net.vit.jurassicreborn.common.entities.DinosaurEntity;
 import net.vit.jurassicreborn.common.entities.FlyingDinosaurEntity;
 import net.vit.jurassicreborn.common.entities.PenguinDinosaurEntity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -44,7 +49,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * ServerboundMoveVehiclePacket).
  */
 @Mixin(DinosaurEntity.class)
-public abstract class DinosaurRidingMixin extends PathfinderMob {
+public abstract class DinosaurRidingMixin extends PathfinderMob implements PlayerRideableJumping {
 
     /** Mixin classes extending the target's superclass still need an explicit constructor. */
     protected DinosaurRidingMixin(EntityType<? extends PathfinderMob> type, Level level) {
@@ -74,6 +79,27 @@ public abstract class DinosaurRidingMixin extends PathfinderMob {
 
     @Shadow
     public abstract boolean isMarineCreature();
+
+    @Shadow
+    public abstract Animation getAnimation();
+
+    @Shadow
+    public abstract void setAnimation(Animation animation);
+
+    @Shadow
+    public abstract int getAnimationTick();
+
+    @Shadow
+    public abstract void setAnimationTick(int tick);
+
+    @Shadow
+    public abstract int getAnimationLength();
+
+    @Shadow
+    public abstract SoundEvent getSoundForAnimation(Animation animation);
+
+    @Shadow
+    public abstract net.vit.jurassicreborn.common.entities.Dinosaurs.Dinosaur getDinosaur();
 
     // --- Declared overrides of inherited vanilla riding hooks ---
 
@@ -162,6 +188,12 @@ public abstract class DinosaurRidingMixin extends PathfinderMob {
 
     /** Steering sync (pig pattern) + server-side state corrections. */
     protected void tickRidden(Player player, Vec3 travelVector) {
+        // M6: horse-style charge-jump. Runs on BOTH sides - the client fires
+        // the actual physics hop (ServerboundMoveVehiclePacket carries it to
+        // the server), the server mirrors it so JR's tick() animation state
+        // machine (PREPARE_LEAP -> LEAP -> LEAP_LAND -> IDLE) drives the
+        // animation packets every client sees.
+        this.jr_tame_all$rideJumpTick(player);
         this.setRot(player.getYRot(), player.getXRot() * 0.5F);
         this.yRotO = this.yBodyRot = this.yHeadRot = this.getYRot();
         // M3 aquatic riding: extra forward drive. In water the speed attribute
@@ -231,6 +263,253 @@ public abstract class DinosaurRidingMixin extends PathfinderMob {
      * value MINUS the passenger's VEHICLE attachment (0, 0.6, 0), so we add
      * it back into every formula.
      */
+    // --- ver-1.4.0 horse-style ride jump (M6) ---
+
+    /** Charge as stored by onPlayerJump (client) / handleStartJump (server). */
+    @Unique private float jr_tame_all$pendingJumpScale;
+    /** Stage: 0 idle, 1 crouching (PREPARE_LEAP), 2 airborne (LEAP fired). */
+    @Unique private int jr_tame_all$riderJumpStage;
+    /** Jump height (blocks) derived from the charge. */
+    @Unique private float jr_tame_all$leapHeight;
+    /** Post-launch deltaMovement tracer, capped at 10 prints. */
+    @Unique private int jr_tame_all$launchLog;
+    /** Stage-1 watchdog: ticks spent waiting for the server chain. */
+    @Unique private int jr_tame_all$stage1Timer;
+    /** Client: physics already fired for the current LEAP spell. */
+    @Unique private boolean jr_tame_all$clientLaunched;
+    /** Post-launch fall-damage grace: ticks left with fallDistance pinned to 0. */
+    @Unique private int jr_tame_all$fallGrace;
+
+    /**
+     * PlayerRideableJumping. Returning true makes vanilla's LocalPlayer charge
+     * loop (jumpRidingTicks / jumpRidingScale) run on the dinosaur exactly
+     * like on a horse: hold space to charge, release to fire.
+     */
+    public boolean canJump() {
+        return this.getControllingPassenger() instanceof Player player
+                && jr_tame_all$canRideJump()
+                && jr_tame_all$isHoldingRidingStick(player);
+    }
+
+    /**
+     * ver-1.5.0: jump availability by species. JR gives each dino a jumpHeight
+     * and only the small runners ever defined one (raptor 3, gallimimus 3,
+     * compsognathus 2...); the big dinosaurs (rex, triceratops, sauropods) sit
+     * at the 0 default, so jumpHeight >= 2 is the exact "small leaper" gate
+     * with no species list to maintain. Marine (isMarineCreature) and flying
+     * (FlyingDinosaurEntity) species never get the charge bar at all.
+     */
+    private boolean jr_tame_all$canRideJump() {
+        if (this.getDinosaur().getJumpHeight() < 2) {
+            return false;
+        }
+        if (this.isMarineCreature()) {
+            return false;
+        }
+        return !((Object) this instanceof net.vit.jurassicreborn.common.entities.FlyingDinosaurEntity);
+    }
+
+    /** PlayerRideableJumping - LocalPlayer calls this on the CLIENT entity on release. */
+    public void onPlayerJump(int power) {
+        this.jr_tame_all$pendingJumpScale = jr_tame_all$canRideJump() ? jr_tame_all$jumpScale(power) : 0.0F;
+    }
+
+    /** PlayerRideableJumping - the server calls this via the START_RIDING_JUMP command packet. */
+    public void handleStartJump(int power) {
+        this.jr_tame_all$pendingJumpScale = jr_tame_all$canRideJump() ? jr_tame_all$jumpScale(power) : 0.0F;
+    }
+
+    /** PlayerRideableJumping - vanilla horses clear their stand state here; nothing to clear. */
+    public void handleStopJump() {
+    }
+
+    /** Vanilla horse charge curve: 0.4F at tap ... 1.0F at and beyond 90 ticks. */
+    private static float jr_tame_all$jumpScale(int power) {
+        return power >= 90 ? 1.0F : 0.4F + 0.4F * (float) power / 90.0F;
+    }
+
+    /**
+     * Jump height multiplier on top of the dino's own jumpHeight. Measured
+     * in-game (massively non-linear: leapHeight 3.0 -> 3.7 block apex,
+     * 4.6 -> 4.4): reaching the requested +2 blocks (~5.7) on a full charge
+     * needs vy ~1.55, i.e. leapHeight ~8.7 = 3 * 2.9. The multiplier keeps
+     * the charge gradient (light tap = 0.4x the height) along the way.
+     */
+    private static final float JR_TAME_ALL_JUMP_HEIGHT_MULTIPLIER = 2.9F;
+
+    /** PREPARE_LEAP is a long pose; start it 6 ticks before its end so the
+     * crouch is a quick flash instead of the launch delay the player felt. */
+    private static final int JR_TAME_ALL_PREPARE_TAIL_TICKS = 6;
+
+    /**
+     * ver-1.4.0 ride-jump split by side, ticked at the top of tickRidden.
+     *
+     * SERVER (animation authority): stage 0 -> 1 on charge release while
+     * grounded with a stick: set PREPARE_LEAP (JR's crouch) and let JR's
+     * tick() auto-flip PREPARE_LEAP -> LEAP -> (server chain, LEAP+vy<0 ->
+     * LEAP_LAND, grounded -> IDLE) carry the state. Stage 1 fires the sound
+     * when the flip lands, stage 2 waits for the chain to return to IDLE
+     * with a 60-tick watchdog so a stuck chain cannot deadlock later charges.
+     *
+     * CLIENT (physics owner): never sets the animation (the citadel message
+     * carries the server's chain to us, and setting it locally would race
+     * the sync clock). Instead it watches for the synced LEAP state while
+     * still grounded and fires the impulse exactly once - vertical from the
+     * same sqrt((h+0.2)*0.27) formula JR uses, horizontal lean by the
+     * charge with the launch-time yaw. The ride dino is simulated on the
+     * rider's client, so this is the only side the impulse can take effect.
+     */
+    private void jr_tame_all$rideJumpTick(Player player) {
+        Animation cur = this.getAnimation();
+        // Fall-damage grace: while it runs, the jump can't hurt the dino or
+        // the rider. Lasts 60 ticks (a full boosted jump is ~30) and is
+        // re-armed on every launch on both sides.
+        if (this.jr_tame_all$fallGrace > 0) {
+            // 1.21.1 has no setFallDistance - fallDistance is a public field.
+            this.fallDistance = 0.0F;
+            player.fallDistance = 0.0F;
+            this.jr_tame_all$fallGrace--;
+        }
+        // Recycle the jump pose the moment the dino is grounded again. JR's
+        // own flipped chain (LEAP+vy<0 -> LEAP_LAND, LEAP_LAND+onGround ->
+        // IDLE) exists only server-side and hinges on a ridden dino's laggy
+        // by-packet onGround - unmanaged, a completed jump left a held LEAP /
+        // LEAP_LAND "pounce" that (a) reads as stuck and (b) kept the stage
+        // machine busy, so the next charge was silently ignored for ~1s.
+        // fallGrace<55 keeps the launch window (60 descending) excluded so a
+        // still-walking first ground tick of the jump can't snap it to IDLE.
+        if (this.level().isClientSide) {
+            if ((cur == EntityAnimation.LEAP.get() || cur == EntityAnimation.LEAP_LAND.get())
+                    && this.onGround() && this.jr_tame_all$clientLaunched
+                    && this.jr_tame_all$fallGrace < 55) {
+                this.setAnimation(EntityAnimation.IDLE.get());
+            }
+        } else if ((cur == EntityAnimation.LEAP.get() || cur == EntityAnimation.LEAP_LAND.get())
+                && this.onGround() && this.jr_tame_all$riderJumpStage > 0
+                && this.jr_tame_all$fallGrace < 55) {
+            this.setAnimation(EntityAnimation.IDLE.get());
+        }
+        if (this.level().isClientSide) {
+            if (cur == EntityAnimation.LEAP.get() && this.onGround() && !this.jr_tame_all$clientLaunched) {
+                this.jr_tame_all$clientLaunched = true;
+                int base = this.getDinosaur().getJumpHeight();   // velociraptor = 3
+                this.jr_tame_all$leapHeight = Math.max(2.0F, this.jr_tame_all$pendingJumpScale * (float) base)
+                        * JR_TAME_ALL_JUMP_HEIGHT_MULTIPLIER;
+                this.jr_tame_all$pendingJumpScale = 0.0F;
+                this.jr_tame_all$fallGrace = 60;
+                this.jr_tame_all$launch(player);
+            } else if (cur == EntityAnimation.PREPARE_LEAP.get()) {
+                // New charge cycle: re-arm the one-shot so the next LEAP
+                // fires its impulse again (it was not disarmed by LEAP_LAND
+                // because the recycled pose stays inside the leap chain).
+                this.jr_tame_all$clientLaunched = false;
+            } else if (!jr_tame_all$isLeapChain(cur)) {
+                this.jr_tame_all$clientLaunched = false;
+            }
+        } else if (this.jr_tame_all$riderJumpStage == 0) {
+            if (this.jr_tame_all$pendingJumpScale > 0.0F) {
+                // No leap-chain gate on purpose: a leftover LEAP/LEAP_LAND
+                // pose (the recycle above) belongs to a finished jump, and
+                // this machine only runs while the stage is 0 - the stage
+                // machine itself guards against double-firing mid-chain.
+                if (this.onGround()
+                        && jr_tame_all$isHoldingRidingStick(player)) {
+                    int base = this.getDinosaur().getJumpHeight();   // velociraptor = 3
+                    this.jr_tame_all$leapHeight = Math.max(2.0F, this.jr_tame_all$pendingJumpScale * (float) base)
+                            * JR_TAME_ALL_JUMP_HEIGHT_MULTIPLIER;
+                    this.jr_tame_all$riderJumpStage = 1;
+                    this.jr_tame_all$stage1Timer = 0;
+                    this.jr_tame_all$fallGrace = 60;
+                    this.setAnimation(EntityAnimation.PREPARE_LEAP.get());
+                    // Start the crouch near its end: the pose IS the launch
+                    // cue, and the previous default-length crouch sat for
+                    // most of its duration waiting before the LEAP flip.
+                    this.setAnimationTick(Math.max(0, this.getAnimationLength() - JR_TAME_ALL_PREPARE_TAIL_TICKS));
+                    System.out.println("[jrtameall][dev] charge (server) base=" + base
+                            + " leapHeight=" + this.jr_tame_all$leapHeight);
+                }
+            }
+            this.jr_tame_all$pendingJumpScale = 0.0F;
+        } else if (this.jr_tame_all$riderJumpStage == 1) {
+            if (cur == EntityAnimation.LEAP.get()) {
+                // JR's tick() auto-flipped PREPARE_LEAP -> LEAP.
+                this.jr_tame_all$riderJumpStage = 2;
+                this.jr_tame_all$stage1Timer = 0;
+                this.jr_tame_all$fallGrace = 60;
+                this.jr_tame_all$launch(player);
+            } else if (cur != EntityAnimation.PREPARE_LEAP.get()) {
+                // Interrupted (hostile animation etc.) - drop the hop.
+                this.jr_tame_all$riderJumpStage = 0;
+                this.jr_tame_all$pendingJumpScale = 0.0F;
+            }
+        } else if (this.jr_tame_all$riderJumpStage == 2) {
+            if (this.jr_tame_all$launchLog < 10) {
+                this.jr_tame_all$launchLog++;
+                System.out.println("[jrtameall][dev] post-launch " + this.jr_tame_all$launchLog
+                        + ": dinoY=" + this.position().y + " delta=" + this.getDeltaMovement());
+            }
+            if (cur == EntityAnimation.IDLE.get()) {
+                // Jump over - nothing to clean up.
+                this.jr_tame_all$riderJumpStage = 0;
+                // A release during the flight (stage != 0 never drains it)
+                // must not auto-fire a fresh jump when the chain ends.
+                this.jr_tame_all$pendingJumpScale = 0.0F;
+            } else if (this.jr_tame_all$stage1Timer++ > 60) {
+                // Chain stall fallback: force the pose back to IDLE so the
+                // grounded recycle above (or a fresh charge) can run again.
+                if (cur == EntityAnimation.LEAP.get() || cur == EntityAnimation.LEAP_LAND.get()) {
+                    this.setAnimation(EntityAnimation.IDLE.get());
+                }
+                this.jr_tame_all$riderJumpStage = 0;
+                this.jr_tame_all$pendingJumpScale = 0.0F;
+            }
+        }
+    }
+
+    /** True while the leap animation chain is in progress (crouch / air / land). */
+    private static boolean jr_tame_all$isLeapChain(Animation anim) {
+        EntityAnimation e = EntityAnimation.getAnimation(anim);
+        return e == EntityAnimation.PREPARE_LEAP || e == EntityAnimation.LEAP || e == EntityAnimation.LEAP_LAND;
+    }
+
+    /**
+     * Fires the hop when PREPARE_LEAP flips into LEAP. The client owns the
+     * physics (the ridden dino is simulated on the rider's client); the server
+     * only mirrors with the jump sound so its own chain keeps progressing.
+     */
+    private void jr_tame_all$launch(Player player) {
+        double vy = Math.sqrt((this.jr_tame_all$leapHeight + 0.2D) * 0.27D);
+        if (this.level().isClientSide) {
+            double angle = Math.toRadians(player.getYRot());
+            // Flatter slope than 0.35+0.12*leapHeight: with the x2.9 height
+            // multiplier that formula would fling ~14 blocks forward. 0.9 at
+            // full charge keeps the +2 block distance gain the player asked
+            // for (~10 blocks total including the longer airtime).
+            float forward = 0.2F + 0.08F * this.jr_tame_all$leapHeight;
+            Vec3 cur = this.getDeltaMovement();
+            this.setDeltaMovement(cur.x - Math.sin(angle) * forward, vy, cur.z + Math.cos(angle) * forward);
+            this.hasImpulse = true;
+            System.out.println("[jrtameall][dev] launch impulse: vy=" + vy + " forward=" + forward
+                    + " prev=" + cur);
+        } else {
+            this.playSound(this.getSoundForAnimation(EntityAnimation.ATTACKING.get()),
+                    this.getSoundVolume(), this.getVoicePitch());
+        }
+    }
+
+    /**
+     * DEV instrumentation: log every client-side setAnimation so we can see who
+     * drives the LEAP chain (our stage machine vs. JR's automatic flip vs. the
+     * server's citadel broadcast). Remove once the chain is verified.
+     */
+    @Inject(method = "setAnimation", at = @At("RETURN"))
+    private void jr_tame_all$traceSetAnim(Animation newAnimation, CallbackInfo ci) {
+        if (this.level().isClientSide && newAnimation != null) {
+            System.out.println("[jrtameall][dev] setAnim -> " + EntityAnimation.getAnimation(newAnimation)
+                    + " tick=" + this.getAnimationTick() + " stage=" + this.jr_tame_all$riderJumpStage);
+        }
+    }
+
     private static final double SEAT_SMALL_RAISE = 1.5D;
     private static final double SEAT_LARGE_RAISE = 3.0D;
     private static final double LARGE_HEIGHT_THRESHOLD = 3.4D;
