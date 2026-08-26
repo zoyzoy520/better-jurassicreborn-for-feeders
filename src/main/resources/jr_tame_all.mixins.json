@@ -19,12 +19,16 @@
     "TamedMetabolismMixin",
     "DinosaurRidingMixin",
     "DinosaurJumpHelperMixin",
+    "DinosaurMountedAttackMixin",
     "DinosaurRidingTravelMixin",
     "DinosaurRidingStateMixin",
     "MarineRidingMixin",
-    "FlyingRidingMixin"
+    "FlyingRidingMixin",
+    "DinosaurFallDamageMixin"
   ],
-  "client": [],
+  "client": [
+    "MinecraftPickBlockMixin"
+  ],
   "server": [],
   "injectors": {
     "defaultRequire": 1

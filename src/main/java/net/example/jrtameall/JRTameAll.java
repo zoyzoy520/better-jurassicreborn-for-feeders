@@ -2,9 +2,13 @@ package net.example.jrtameall;
 
 import net.example.jrtameall.item.RidingStickItem;
 import net.example.jrtameall.item.TamingStickItem;
+import net.example.jrtameall.network.MountedAttackPayload;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -45,9 +49,21 @@ public class JRTameAll {
     public static final DeferredItem<RidingStickItem> FISH_STICK =
             ITEMS.registerItem("fish_stick", p -> new RidingStickItem(p, FoodType.FISH, FoodType.FILTER));
 
-    public JRTameAll(IEventBus modBus) {
+    public JRTameAll(IEventBus modBus, ModContainer modContainer) {
         ITEMS.register(modBus);
         modBus.addListener(this::addCreative);
+        modBus.addListener(JRTameAll::registerPayloadHandlers);
+        // ver-1.4.0: config/jr_tame_all-common.toml (COMMON, so the file lives in
+        // config/ and the integrated server shares the loaded value).
+        modContainer.registerConfig(ModConfig.Type.COMMON, JRTameAllConfig.SPEC);
+    }
+
+    /** ver-1.4.0: client -> server mounted-attack request. */
+    private static void registerPayloadHandlers(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToServer(
+                MountedAttackPayload.TYPE,
+                MountedAttackPayload.STREAM_CODEC,
+                MountedAttackPayload::handle);
     }
 
     /** Puts the taming stick and riding sticks in the vanilla Tools & Utilities creative tab. */

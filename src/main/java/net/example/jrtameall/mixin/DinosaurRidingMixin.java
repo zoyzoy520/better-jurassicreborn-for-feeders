@@ -16,6 +16,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import com.github.alexthe666.citadel.animation.Animation;
+import net.example.jrtameall.RidingStaminaAccess;
 import net.example.jrtameall.SeatOffsets;
 import net.example.jrtameall.client.JRKeys;
 import net.example.jrtameall.item.RidingStickItem;
@@ -49,7 +50,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * ServerboundMoveVehiclePacket).
  */
 @Mixin(DinosaurEntity.class)
-public abstract class DinosaurRidingMixin extends PathfinderMob implements PlayerRideableJumping {
+public abstract class DinosaurRidingMixin extends PathfinderMob
+        implements PlayerRideableJumping, RidingStaminaAccess {
 
     /** Mixin classes extending the target's superclass still need an explicit constructor. */
     protected DinosaurRidingMixin(EntityType<? extends PathfinderMob> type, Level level) {
@@ -117,9 +119,41 @@ public abstract class DinosaurRidingMixin extends PathfinderMob implements Playe
      * exists anywhere in the JR hierarchy, so the merge is conflict-free.
      * No stick check: without the stick the RiddenInput is ZERO, so a
      * sprinting rider moves nothing.
+     *
+     * ver-1.4.0: canSprint is only the START gate - LocalPlayer.updateSprinting
+     * re-evaluates it when ENTERING sprint, never while sprinting (an active
+     * sprint is only dropped when forward input stops), so gating on FULL
+     * stamina gives exactly the requested rule: "refill to full before you can
+     * run again" without punching the rider out of an ongoing run. The HUD
+     * force-toggles the sprint off when the bar hits 0 (forced walk). The
+     * server never drains the field, so this remains true there.
      */
     public boolean canSprint() {
-        return this.getControllingPassenger() instanceof Player;
+        return this.getControllingPassenger() instanceof Player
+                && this.jr_tame_all$ridingStamina >= JR_TAME_ALL_RIDING_STAMINA_MAX;
+    }
+
+    // ver-1.4.0 riding sprint stamina. Full = 160 ticks (8 s at 20 tps) of
+    // sprinting. MountAttackHud drains it 1/tick while the rider sprints and
+    // refills it 1/tick otherwise (client-side simulation; the server entity
+    // never touches it). The sprint must start at full (canSprint gate above);
+    // the HUD stops the sprint when the last point drains (forced walk).
+    @Unique private int jr_tame_all$ridingStamina = JR_TAME_ALL_RIDING_STAMINA_MAX;
+    @Unique private static final int JR_TAME_ALL_RIDING_STAMINA_MAX = 160;
+
+    @Override
+    public int jr_tame_all$getRidingStamina() {
+        return this.jr_tame_all$ridingStamina;
+    }
+
+    @Override
+    public void jr_tame_all$setRidingStamina(int ticks) {
+        this.jr_tame_all$ridingStamina = Mth.clamp(ticks, 0, JR_TAME_ALL_RIDING_STAMINA_MAX);
+    }
+
+    @Override
+    public int jr_tame_all$getRidingStaminaMax() {
+        return JR_TAME_ALL_RIDING_STAMINA_MAX;
     }
 
     /**
@@ -272,7 +306,6 @@ public abstract class DinosaurRidingMixin extends PathfinderMob implements Playe
     /** Jump height (blocks) derived from the charge. */
     @Unique private float jr_tame_all$leapHeight;
     /** Post-launch deltaMovement tracer, capped at 10 prints. */
-    @Unique private int jr_tame_all$launchLog;
     /** Stage-1 watchdog: ticks spent waiting for the server chain. */
     @Unique private int jr_tame_all$stage1Timer;
     /** Client: physics already fired for the current LEAP spell. */
@@ -425,8 +458,6 @@ public abstract class DinosaurRidingMixin extends PathfinderMob implements Playe
                     // cue, and the previous default-length crouch sat for
                     // most of its duration waiting before the LEAP flip.
                     this.setAnimationTick(Math.max(0, this.getAnimationLength() - JR_TAME_ALL_PREPARE_TAIL_TICKS));
-                    System.out.println("[jrtameall][dev] charge (server) base=" + base
-                            + " leapHeight=" + this.jr_tame_all$leapHeight);
                 }
             }
             this.jr_tame_all$pendingJumpScale = 0.0F;
@@ -443,11 +474,6 @@ public abstract class DinosaurRidingMixin extends PathfinderMob implements Playe
                 this.jr_tame_all$pendingJumpScale = 0.0F;
             }
         } else if (this.jr_tame_all$riderJumpStage == 2) {
-            if (this.jr_tame_all$launchLog < 10) {
-                this.jr_tame_all$launchLog++;
-                System.out.println("[jrtameall][dev] post-launch " + this.jr_tame_all$launchLog
-                        + ": dinoY=" + this.position().y + " delta=" + this.getDeltaMovement());
-            }
             if (cur == EntityAnimation.IDLE.get()) {
                 // Jump over - nothing to clean up.
                 this.jr_tame_all$riderJumpStage = 0;
@@ -489,24 +515,9 @@ public abstract class DinosaurRidingMixin extends PathfinderMob implements Playe
             Vec3 cur = this.getDeltaMovement();
             this.setDeltaMovement(cur.x - Math.sin(angle) * forward, vy, cur.z + Math.cos(angle) * forward);
             this.hasImpulse = true;
-            System.out.println("[jrtameall][dev] launch impulse: vy=" + vy + " forward=" + forward
-                    + " prev=" + cur);
         } else {
             this.playSound(this.getSoundForAnimation(EntityAnimation.ATTACKING.get()),
                     this.getSoundVolume(), this.getVoicePitch());
-        }
-    }
-
-    /**
-     * DEV instrumentation: log every client-side setAnimation so we can see who
-     * drives the LEAP chain (our stage machine vs. JR's automatic flip vs. the
-     * server's citadel broadcast). Remove once the chain is verified.
-     */
-    @Inject(method = "setAnimation", at = @At("RETURN"))
-    private void jr_tame_all$traceSetAnim(Animation newAnimation, CallbackInfo ci) {
-        if (this.level().isClientSide && newAnimation != null) {
-            System.out.println("[jrtameall][dev] setAnim -> " + EntityAnimation.getAnimation(newAnimation)
-                    + " tick=" + this.getAnimationTick() + " stage=" + this.jr_tame_all$riderJumpStage);
         }
     }
 

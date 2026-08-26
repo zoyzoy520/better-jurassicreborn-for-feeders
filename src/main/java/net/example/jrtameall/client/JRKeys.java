@@ -1,10 +1,12 @@
 package net.example.jrtameall.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -16,9 +18,15 @@ import org.lwjgl.glfw.GLFW;
  * sprints and dives at the same time (reads as a dive boost); rebinding either
  * key separates them.
  *
+ * ATTACK (ver-1.4.0): middle mouse = mounted attack while riding a dinosaur.
+ * NOTE: creative pick-block also fires on middle mouse (vanilla
+ * keyPickItem.consumeClick() is an independent path); while riding the two
+ * overlap - accepted, the attack still triggers.
+ *
  * Plain class, NOT registered in jr_tame_all.mixins.json. Mixins must only
- * reference DESCEND behind an isClientSide short-circuit (the established
- * LocalPlayer guard pattern) so a dedicated server never loads this class.
+ * reference DESCEND/ATTACK behind an isClientSide short-circuit (the
+ * established LocalPlayer guard pattern) so a dedicated server never loads
+ * this class.
  * (bus = Bus.MOD is required - RegisterKeyMappingsEvent is an IModBusEvent,
  * and the default bus is GAME. The attribute is deprecation-warned in
  * 21.1.2xx but still the correct functional usage here.)
@@ -31,8 +39,16 @@ public class JRKeys {
             GLFW.GLFW_KEY_LEFT_CONTROL,
             "key.categories.jr_tame_all");
 
+    public static final KeyMapping ATTACK = new KeyMapping(
+            "key.jr_tame_all.attack",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.MOUSE,
+            GLFW.GLFW_MOUSE_BUTTON_MIDDLE,
+            "key.categories.jr_tame_all");
+
     @SubscribeEvent
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(DESCEND);
+        event.register(ATTACK);
     }
 }

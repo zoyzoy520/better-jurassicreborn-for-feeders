@@ -39,6 +39,18 @@ A NeoForge 1.21.1 add-on mod (implemented via Mixins) that makes the dinosaurs o
 - **Per-species seat offset**: hand-tuned seat position per species so the rider sits properly.
 - The Taming Stick texture was updated to a T shape.
 
+### 1.4.0 — Mounted attack, sprint stamina & survival tweaks
+
+- **Middle-mouse attack**: while riding, middle mouse (rebindable) makes the dinosaur attack the target under your crosshair.
+- **Uses JR's own attack**: animation, sound and damage all come from JR itself (per-species damage). The hit gate is a cone area attack: everything inside a forward cone anchored at the dino (radius 8 blocks, ~90 deg full angle, 5-block height tolerance) takes the species' attack damage - no line-of-sight/wall check, it sweeps everything in front. The cone is evaluated server-side (authoritative positions) from the rider's crosshair direction shipped by the client. JR's melee body-gate is deliberately skipped because it only passes when the target already touches the dino (JR's AI closes the distance first); while riding the crosshair is the range-defining tool.
+- **Whiffs count too**: a miss (no target or out of melee range) still plays the attack animation and sound and starts the cooldown.
+- **Riding HUD, two bars** (left-aligned above the jump charge bar, both 80px wide):
+  - **Sprint stamina bar** (yellow gradient + lightning icon): always visible while riding; drains 1/tick while sprinting (MAX 160, ~8 s to empty); the last point FORCES the mount back to walking; refills at the same rate when not sprinting, and sprinting only (re)starts once the bar is full again (a manual mid-sprint stop counts too).
+  - **Cooldown bar** (paw icon, green → yellow → red): shortened to 80px, sitting directly above the stamina bar, shown only during cooldown.
+- **Creative pick-block disabled while riding**: in creative mode the middle-mouse pick-block against the crosshair is cancelled while riding a dinosaur (the attack wins); survival-mode picking is left untouched.
+- **Fall-damage threshold 6 blocks**: all dinosaurs (including flyers) take no fall damage from drops below 6 blocks; at 6+ blocks vanilla-style damage begins (1 per block above 6, subject to the species' fall-damage multiplier), and vanilla fall-immunity mechanics still apply.
+- **Frozen-metabolism toggle**: `config/jr_tame_all-common.toml` gains `frozenMetabolism` (default `true`, the 1.2.0 behavior: tamed dinosaurs never get hungry/thirsty); set to `false` to disable the feature — tamed dinosaurs revert to the original JR metabolism (they get hungry and thirsty again). Applies after a game restart.
+
 ## How it works
 
 Jurassic Reborn has a built-in "hatch imprinting" taming system: right-clicking an egg to hatch it (not sneaking) calls `DinosaurEntity.setOwner(player)` to tame it, and afterwards you can right-click with an empty hand to open the command GUI (wander/follow/sit). The only gate is the species config class `Dinosaur.isImprintable()`, which is set to false in the constructors of ~40 species (Tyrannosaurus, Spinosaurus, Giganotosaurus, etc.).
@@ -54,7 +66,7 @@ The remaining features (Taming Stick, peace rules, metabolism, riding) are imple
 
 Put all of the following files into the mods folder (Minecraft 1.21.1 + NeoForge ≥21.1.238):
 
-- `jrtameall-1.3.0.jar` (this mod; from GitHub Releases)
+- `jrtameall-1.4.0.jar` (this mod; from GitHub Releases)
 - `jurassicreborn-1.3.44.jar` (the base mod)
 - `citadel-2.7.0-1.21.1.jar` (dependency declared by the base mod)
 - `geckolib-neoforge-1.21.1-4.9.2.jar` (not declared by the base mod but actually required)
@@ -66,7 +78,7 @@ Put all of the following files into the mods folder (Minecraft 1.21.1 + NeoForge
 # Requires: local JDK 17 (to start Gradle); Gradle will auto-download Temurin 21 as the toolchain
 # maven.neoforged.net needs a local proxy (already configured in gradle.properties as 127.0.0.1:7892)
 JAVA_HOME="C:\Users\Mzdb\.jdks\ms-17.0.19" ./gradlew build
-# Output: build/libs/jrtameall-1.3.0.jar (~40KB, this mod's code only)
+# Output: build/libs/jrtameall-1.4.0.jar (~40KB, this mod's code only)
 ```
 
 Dev run: `./gradlew runClient` (put mods in `run/mods/`).
@@ -81,6 +93,10 @@ Dev run: `./gradlew runClient` (put mods in `run/mods/`).
 6. **Riding**: adult tamed dino + carrot on a stick → test ground/marine/flying per species
 7. **Negative**: sneak + right-click to hatch → no taming message; untamed dinos can't be mounted
 8. **Regression**: originally tameable species (e.g. Triceratops) behave as before
+9. **Mounted attack**: while riding, middle-click toward a target → everything inside the forward cone (radius 8 blocks, ~90 deg) takes the species' attack damage, the attack animation and sound play, and a cooldown bar appears above the hearts and drains; empty cone → whiff (animation + sound + cooldown, no damage); clicks during the cooldown do nothing; dismounting hides the bar
+10. **Riding HUD**: two parallel 80px bars above the jump charge bar — the always-visible yellow sprint stamina bar (lightning icon) and the cooldown bar (paw icon, only while cooling); sprinting drains the stamina bar to empty in ~8 s and forces a walk; it refills when not sprinting and sprinting is locked until full; in creative mode middle-click no longer pick-blocks while riding (survival picking works)
+11. **Fall threshold**: drop a dino from below 6 blocks → no damage; from 6+ blocks (e.g. 8) fall damage starts (roughly 1 per block above 6, subject to the species multiplier)
+12. **Metabolism toggle**: with the default config a tamed dino's hunger/water stay maxed (as in 1.2.0); set `frozenMetabolism` to `false` in `config/jr_tame_all-common.toml` and restart → the dino drains hunger/thirst again (original JR behavior)
 
 ## Risks & fallbacks
 

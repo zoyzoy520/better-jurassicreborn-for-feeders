@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 NeoForge 1.21.1 **Mixin 附加 mod**:通过注入方式修改**闭源**的 Jurassic Reborn 1.3.44(包 `net.vit.jurassicreborn`,无源码,见 libs/ 下 jar)。不改原 mod jar。版本锁定:mods.toml 硬锁 JR `[1.3.44,1.3.45)`,mixins.json 设 `defaultRequire: 1`(注入点失效即崩溃,不静默失效)。
 
-功能层(按版本):1.0.0 全物种驯服解锁 + 和平规则 → 1.1.0 驯服棒 + 机器速度/幸运 → 1.2.0 代谢恒定 → 1.3.0 骑乘系统。
+功能层(按版本):1.0.0 全物种驯服解锁 + 和平规则 → 1.1.0 驯服棒 + 机器速度/幸运 → 1.2.0 代谢恒定 → 1.3.0 骑乘系统 → 1.4.0 骑乘中键攻击/冲刺耐力 HUD/创造中键防误触/摔落 6 格阈值 + 代谢恒定 frozenMetabolism 开关（COMMON config `config/jr_tame_all-common.toml`，默认 true）。
 
 ## 构建与运行
 
