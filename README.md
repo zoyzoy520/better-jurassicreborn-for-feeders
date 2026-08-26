@@ -1,104 +1,104 @@
-# JR Tame All — Jurassic Reborn 恐龙更易驯养附加 mod
+# JR Tame All — Easier Taming Add-on for Jurassic Reborn
 
-[**简体中文**](README.md) | [English](README.en.md)
+[简体中文](README.zh.md) | [**English**](README.md)
 
-NeoForge 1.21.1 附加 mod（Mixin 实现）：让 [Jurassic Reborn](https://modrinth.com/mod/jurassic-reborn) 1.3.44 中的恐龙**更容易驯养、养护与乘骑**——解锁全部 ~109 个物种的孵化印随（驯服）系统与主人护卫，新增驯服棒、代谢恒定、动物和平规则与完整的恐龙乘骑系统。不改动原 mod jar，与原 mod 一起放入 mods 文件夹即生效。
+A NeoForge 1.21.1 add-on mod (implemented via Mixins) that makes the dinosaurs of [Jurassic Reborn](https://modrinth.com/mod/jurassic-reborn) 1.3.44 **easier to tame, maintain, and ride** — unlocking the hatch-imprinting (taming) system and owner-defense for all ~109 species, and adding a Taming Stick, frozen metabolism, animal peace rules, and a complete riding system. It does not modify the original mod jar; just drop it into the mods folder alongside the original mod.
 
-> **版权声明**：本 mod 为**非官方**第三方附加 mod，与 Jurassic Reborn Team 无隶属关系。本仓库不包含、不重新分发 Jurassic Reborn 的任何代码或资产（其采用 All Rights Reserved 许可，版权归 Jurassic Reborn Team 所有）；Jurassic Reborn 本体需从官方渠道自行获取。详见 [NOTICE.md](NOTICE.md)。本 mod 自身代码按 [MIT](LICENSE) 许可发布。
+> **Copyright notice**: this mod is an **unofficial** third-party add-on with no affiliation to the Jurassic Reborn Team. This repository does not contain or redistribute any code or assets of Jurassic Reborn (which is licensed under All Rights Reserved, © Jurassic Reborn Team); obtain the original Jurassic Reborn from official sources yourself. See [NOTICE.md](NOTICE.md) for details. This mod's own code is released under the [MIT](LICENSE) license.
 
-## 功能总览（按版本）
+## Feature Overview (by version)
 
-### 1.0.0 — 全物种驯服解锁 + 和平规则
+### 1.0.0 — Full-species taming unlock + peace rules
 
-- **全物种孵化印随**：全部 ~109 个物种（霸王龙、棘龙、南方巨兽龙等约 40 个原版被禁物种）孵化时可认主训服；潜行孵化仍不认主（保留原版设计）。
-- **全物种主人护卫**：注册 DefendOwnerAI / AssistOwnerAI（仅在有主人且下跟随指令时行动）。
-- **和平规则**（`PeaceTargetMixin`，拦截恐龙所有攻击目标的唯一通道）：
-  - 驯服的恐龙永不再攻击玩家（任意玩家）或其他驯服恐龙（任意主人）；
-  - 翼龙（FlyingDinosaurEntity）永不互相攻击（野生或驯服）；
-  - 海洋生物（`isMarineCreature()`）永不互相攻击（野生或驯服）。
+- **Hatch imprinting for all species**: all ~109 species (including the ~40 originally disabled species such as Tyrannosaurus, Spinosaurus, Giganotosaurus, etc.) can be tamed at hatching; sneak-hatching still does not imprint (preserves the original design).
+- **Owner defense for all species**: registers DefendOwnerAI / AssistOwnerAI (only active when the dino has an owner and is in "follow" mode).
+- **Peace rules** (`PeaceTargetMixin`, the single choke point that intercepts all dinosaur attack targets):
+  - Tamed dinosaurs never attack players (any player) or other tamed dinosaurs (any owner);
+  - Flying dinosaurs (FlyingDinosaurEntity) never attack each other (wild or tamed);
+  - Marine creatures (`isMarineCreature()`) never attack each other (wild or tamed).
 
-### 1.1.0 — 驯服棒 + 机器与化石增强
+### 1.1.0 — Taming Stick + machine & fossil boosts
 
-- **驯服棒**：原版工具（TOOLS）创造栏中的新物品，右键任意野生恐龙强制认主（保持当前成长阶段，无合成配方）。
-- **化石研磨机**：速度 ×5；软组织提取成功率 ×5（1/6 → 5/6）。
-- **孵蛋器**：孵化速度 ×10。
-- **胚胎机（胚胎机子宫/孕育机）**：孕育速度 ×10。
-- **化石类提取必然成功**：化石蛋、石化木、植物化石的软组织/植物提取成功率 ×5（原 1/3、1/4、1/4 超过 100% 时钳位为必然成功）。
+- **Taming Stick**: a new item in the vanilla Tools creative tab; right-click any wild dinosaur to force it to imprint (keeps its current growth stage; no crafting recipe).
+- **Fossil Grinder**: ×5 speed; soft-tissue extraction success ×5 (1/6 → 5/6).
+- **Hatchery**: ×10 incubation speed.
+- **Embryo Machine**: ×10 embryo growth speed.
+- **Fossil extraction always succeeds**: soft-tissue/plant extraction success ×5 for fossil eggs, petrified wood, and plant fossils (1/3, 1/4, 1/4, clamped to guaranteed success when exceeding 100%).
 
-### 1.2.0 — 代谢恒定
+### 1.2.0 — Frozen metabolism
 
-- **驯服恐龙无需进食饮水**：能量与水分每 tick 拉满（关闭代谢消耗），配对等活力消耗也在下一 tick 即时补满。
+- **Tamed dinosaurs need no food or water**: energy and moisture are maxed out every tick (metabolic consumption disabled); vitality drain from mating is likewise refilled on the next tick.
 
-### 1.3.0 — 乘骑系统
+### 1.3.0 — Riding system
 
-- **猪式骑乘**：成年（>75% 生长阶段）驯服恐龙手持胡萝卜钓竿右击上马，潜行下马。
-- **陆地骑乘**：方向转向、自动爬升台阶。
-- **海洋骑乘**：俯仰潜水/上浮（水生恐龙需在水中上马）。
-- **飞行骑乘**：起飞跳跃、俯仰爬升/俯冲。
-- **纯坐骑模式**：骑乘时恐龙不战斗、不睡觉、不坐下。
-- **每物种座位偏移**：各体型恐龙身体重心手工调校，坐姿贴合。
-- 驯服棒更新为 T 形贴图。
+- **Pig-style riding**: right-click an adult (>75% growth) tamed dinosaur holding a carrot on a stick to mount; hold sneak to dismount.
+- **Ground riding**: direction turning, auto-climb up stairs.
+- **Marine riding**: pitch to dive/ascend (aquatic dinosaurs must be mounted in water).
+- **Flying riding**: jump to take off, pitch to climb/dive.
+- **Pure mount mode**: while ridden, the dinosaur does not fight, sleep, or sit.
+- **Per-species seat offset**: hand-tuned seat position per species so the rider sits properly.
+- The Taming Stick texture was updated to a T shape.
 
-### 1.4.0 — 骑乘攻击、冲刺耐力与生存增强
+### 1.4.0 — Mounted attack, sprint stamina & survival tweaks
 
-- **中键攻击**：骑乘时按鼠标中键（可改键），恐龙攻击玩家准星射线指向的目标。
-- **沿用原版 JR 攻击**：攻击动画、音效与伤害全部来自 JR 自身（每物种攻击力）。命中判定 = 锥形范围攻击：以恐龙为中心、朝准星方向，半径 8 格、全角约 90°（半角 45°）、高度容差 5 格内的所有生物全部受到该物种攻击伤害（无视线/隔墙判定，横扫前方）；范围判定在服务端（位置权威），方向取客户端准星（与服务端乘客旋转有偏差，客户端朝向才与准星一致）。故意弃用 JR 近战包围盒判定——它只在目标已贴着恐龙身体时通过（JR AI 会先靠近再咬），骑乘时以准星作为射程定义。
-- **挥空也生效**：射线未命中或目标超出近战范围时，仍播放攻击动画与音效并进入冷却。
-- **骑乘 HUD 双条**（位于跳跃蓄力条上方左侧，左对齐、等长 80px）：
-  - **冲刺耐力条**（黄色渐变 + 闪电图标）：骑乘时恒显示；冲刺时每 tick 消耗 1 点（MAX 160，约 8 秒耗尽），耗尽的瞬间**强制切回行走**；不冲刺时以同速率回复，**回复至满才可重新开始冲刺**（中途手动退出冲刺同样回满后才能再跑）。
-  - **冷却条**（爪印图标，绿→黄→红）：缩短为 80px，位于耐力条正上方（与其平行），仅冷却期间显示，冷却完毕消失。
-- **创造模式中键防误触**：骑乘恐龙时，创造模式的中键选取方块/物品功能被禁用（攻击优先）；生存模式选取保留不变。
-- **摔落伤害阈值 6 格**：所有恐龙（含飞行类）从 6 格以下高度落下不再受伤；高度 ≥6 格起按原版曲线开始承受摔落伤害（每多 1 格 1 点，受物种摔落伤害倍率影响），摔落免疫等原版机制不变。
-- **代谢恒定开关**：`config/jr_tame_all-common.toml` 新增 `frozenMetabolism`（默认 `true`，保持 1.2.0 代谢恒定：驯服恐龙无视饥饿/口渴）；改为 `false` 后该功能失效，驯服恐龙恢复原版 JR 代谢（会饿会渴）。改配置后**重启游戏**生效。
+- **Middle-mouse attack**: while riding, middle mouse (rebindable) makes the dinosaur attack the target under your crosshair.
+- **Uses JR's own attack**: animation, sound and damage all come from JR itself (per-species damage). The hit gate is a cone area attack: everything inside a forward cone anchored at the dino (radius 8 blocks, ~90 deg full angle, 5-block height tolerance) takes the species' attack damage - no line-of-sight/wall check, it sweeps everything in front. The cone is evaluated server-side (authoritative positions) from the rider's crosshair direction shipped by the client. JR's melee body-gate is deliberately skipped because it only passes when the target already touches the dino (JR's AI closes the distance first); while riding the crosshair is the range-defining tool.
+- **Whiffs count too**: a miss (no target or out of melee range) still plays the attack animation and sound and starts the cooldown.
+- **Riding HUD, two bars** (left-aligned above the jump charge bar, both 80px wide):
+  - **Sprint stamina bar** (yellow gradient + lightning icon): always visible while riding; drains 1/tick while sprinting (MAX 160, ~8 s to empty); the last point FORCES the mount back to walking; refills at the same rate when not sprinting, and sprinting only (re)starts once the bar is full again (a manual mid-sprint stop counts too).
+  - **Cooldown bar** (paw icon, green → yellow → red): shortened to 80px, sitting directly above the stamina bar, shown only during cooldown.
+- **Creative pick-block disabled while riding**: in creative mode the middle-mouse pick-block against the crosshair is cancelled while riding a dinosaur (the attack wins); survival-mode picking is left untouched.
+- **Fall-damage threshold 6 blocks**: all dinosaurs (including flyers) take no fall damage from drops below 6 blocks; at 6+ blocks vanilla-style damage begins (1 per block above 6, subject to the species' fall-damage multiplier), and vanilla fall-immunity mechanics still apply.
+- **Frozen-metabolism toggle**: `config/jr_tame_all-common.toml` gains `frozenMetabolism` (default `true`, the 1.2.0 behavior: tamed dinosaurs never get hungry/thirsty); set to `false` to disable the feature — tamed dinosaurs revert to the original JR metabolism (they get hungry and thirsty again). Applies after a game restart.
 
-## 工作原理
+## How it works
 
-Jurassic Reborn 自带"孵化印随"驯服系统：孵化蛋右击孵化时（非潜行）`DinosaurEntity.setOwner(player)` 认主，之后可用空手右击打开指令 GUI（游荡/跟随/坐下）。唯一门槛是物种配置类 `Dinosaur.isImprintable()`，约 40 个物种（霸王龙、棘龙、南方巨兽龙等）在构造器中被设为 false。
+Jurassic Reborn has a built-in "hatch imprinting" taming system: right-clicking an egg to hatch it (not sneaking) calls `DinosaurEntity.setOwner(player)` to tame it, and afterwards you can right-click with an empty hand to open the command GUI (wander/follow/sit). The only gate is the species config class `Dinosaur.isImprintable()`, which is set to false in the constructors of ~40 species (Tyrannosaurus, Spinosaurus, Giganotosaurus, etc.).
 
-本 mod 通过两个 Mixin（`@ModifyReturnValue`，来自 NeoForge 自带的 MixinExtras）把基类 `net.vit.jurassicreborn.common.entities.Dinosaurs.Dinosaur` 的两个 getter 返回值改为恒真：
+This mod uses two Mixins (`@ModifyReturnValue`, from the MixinExtras bundled with NeoForge) to force the two getters of the base class `net.vit.jurassicreborn.common.entities.Dinosaurs.Dinosaur` to return true:
 
-- `isImprintable()` → true：全部物种孵化时可认主
-- `shouldDefendOwner()` → true：全部物种注册 DefendOwnerAI / AssistOwnerAI（仅在有主人且下跟随指令时行动）
+- `isImprintable()` → true: all species can imprint at hatching
+- `shouldDefendOwner()` → true: all species register DefendOwnerAI / AssistOwnerAI (only active when the dino has an owner and is in "follow" mode)
 
-其余功能（驯服棒、和平规则、代谢、乘骑）通过对应的独立 Mixin 与物品类实现，详见 `src/main/java/net/example/jrtameall/`。
+The remaining features (Taming Stick, peace rules, metabolism, riding) are implemented through their own Mixins and item classes; see `src/main/java/net/example/jrtameall/`.
 
-## 安装（游玩用）
+## Installation (for playing)
 
-将以下文件全部放入 mods 文件夹（Minecraft 1.21.1 + NeoForge ≥21.1.238）：
+Put all of the following files into the mods folder (Minecraft 1.21.1 + NeoForge ≥21.1.238):
 
-- `jrtameall-1.4.0.jar`（本 mod，从 GitHub Releases 获取）
-- `jurassicreborn-1.3.44.jar`（本体）
-- `citadel-2.7.0-1.21.1.jar`（本体声明的依赖）
-- `geckolib-neoforge-1.21.1-4.9.2.jar`（本体未声明但实际需要的依赖）
-- `jei-1.21.1-neoforge-19.44.0.403.jar`（可选，本体以 `mandatory=false` 声明但在部分加载路径上仍会检查）
+- `jrtameall-1.4.0.jar` (this mod; from GitHub Releases)
+- `jurassicreborn-1.3.44.jar` (the base mod)
+- `citadel-2.7.0-1.21.1.jar` (dependency declared by the base mod)
+- `geckolib-neoforge-1.21.1-4.9.2.jar` (not declared by the base mod but actually required)
+- `jei-1.21.1-neoforge-19.44.0.403.jar` (optional; declared by the base mod with `mandatory=false`, but still checked on some load paths)
 
-## 构建
+## Building
 
 ```bash
-# 需要：本机 JDK 17（启动 Gradle），Gradle 会自动下载 Temurin 21 作为工具链
-# maven.neoforged.net 需走本地代理（gradle.properties 中已配置 127.0.0.1:7892）
+# Requires: local JDK 17 (to start Gradle); Gradle will auto-download Temurin 21 as the toolchain
+# maven.neoforged.net needs a local proxy (already configured in gradle.properties as 127.0.0.1:7892)
 JAVA_HOME="C:\Users\Mzdb\.jdks\ms-17.0.19" ./gradlew build
-# 产物：build/libs/jrtameall-1.4.0.jar（约 75KB，只含本 mod 代码）
+# Output: build/libs/jrtameall-1.4.0.jar (~75KB, this mod's code only)
 ```
 
-开发运行：`./gradlew runClient`（mods 放在 `run/mods/`）。
+Dev run: `./gradlew runClient` (put mods in `run/mods/`).
 
-## 游戏内验证要点
+## In-game verification checklist
 
-1. **驯服解锁**：/give 孵化蛋（如霸王龙）→ 非潜行右击孵化 → 聊天出现驯服消息 → 空手右击打开指令 GUI
-2. **驯服棒**：创造栏 Tools 页取用 → 右键野生恐龙 → 立即认主
-3. **和平规则**：驯服恐龙不攻击玩家和被其他恐龙攻击时不还手（非生物仇恨目标）
-4. **护卫**：驯服 + 跟随指令下被敌对生物攻击 → 恐龙反击
-5. **代谢**：驯服恐龙饥饿值/水分条维持满值，无需喂食
-6. **乘骑**：成年驯服恐龙 + 胡萝卜钓竿 → 陆地/海洋/飞行按物种测试
-7. **负向**：潜行右击孵化 → 无驯服消息；未驯服恐龙无法上马
-8. **回归**：原可驯服物种（如三角龙）行为不变
-9. **骑乘攻击**：骑乘时中键朝目标方向 → 前方锥形范围（半径 8 格、全角约 90°）内所有生物受伤且数值 = 该物种攻击力，攻击动画与音效播放，心上方出现冷却条并随冷却收缩；范围内无生物 → 挥空但动画音效冷却照常；冷却中连点无效；下马后冷却条消失
-10. **骑乘 HUD 双条**：骑乘时跳跃蓄力条上方左侧出现两根 80px 平行条——黄色渐变耐力条（含闪电图标）恒显示，冷却条（爪印图标）仅攻击冷却时显示；双击 W 冲刺 ~8 秒后条耗尽并强制切回行走；松开冲刺后回满，未满前双击 W 无法再次冲刺；创造模式中键在骑乘时不再取物（生存模式正常）
-11. **摔落阈值**：骑乘或驯服恐龙从 5 格以下高度跌落不受伤；从 ≥6 格（如 8 格）跌落开始受到摔落伤害（每超 1 格约 1 点，受物种倍率影响）
-12. **代谢开关**：默认配置下驯服恐龙饥饿/水分恒满（与 1.2.0 一致）；把 `config/jr_tame_all-common.toml` 的 `frozenMetabolism` 改为 `false` 并重启 → 驯服恐龙开始消耗饥饿/口渴（原版表现）
+1. **Taming unlock**: /give a fossil egg (e.g. Tyrannosaurus) → right-click to hatch (not sneaking) → taming message in chat → right-click with an empty hand to open the command GUI
+2. **Taming Stick**: from the creative Tools tab → right-click a wild dinosaur → imprints immediately
+3. **Peace rules**: tamed dinosaurs don't attack players and don't fight back when attacked by other dinosaurs (non-hostile target)
+4. **Defense**: with a tamed dino in follow mode, attack it with a hostile mob → the dino fights back
+5. **Metabolism**: a tame dinosaur's hunger/moisture bars stay full with no feeding
+6. **Riding**: adult tamed dino + carrot on a stick → test ground/marine/flying per species
+7. **Negative**: sneak + right-click to hatch → no taming message; untamed dinos can't be mounted
+8. **Regression**: originally tameable species (e.g. Triceratops) behave as before
+9. **Mounted attack**: while riding, middle-click toward a target → everything inside the forward cone (radius 8 blocks, ~90 deg) takes the species' attack damage, the attack animation and sound play, and a cooldown bar appears above the hearts and drains; empty cone → whiff (animation + sound + cooldown, no damage); clicks during the cooldown do nothing; dismounting hides the bar
+10. **Riding HUD**: two parallel 80px bars above the jump charge bar — the always-visible yellow sprint stamina bar (lightning icon) and the cooldown bar (paw icon, only while cooling); sprinting drains the stamina bar to empty in ~8 s and forces a walk; it refills when not sprinting and sprinting is locked until full; in creative mode middle-click no longer pick-blocks while riding (survival picking works)
+11. **Fall threshold**: drop a dino from below 6 blocks → no damage; from 6+ blocks (e.g. 8) fall damage starts (roughly 1 per block above 6, subject to the species multiplier)
+12. **Metabolism toggle**: with the default config a tamed dino's hunger/water stay maxed (as in 1.2.0); set `frozenMetabolism` to `false` in `config/jr_tame_all-common.toml` and restart → the dino drains hunger/thirst again (original JR behavior)
 
-## 风险与备胎
+## Risks & fallbacks
 
-- 若 JR 更新改动 getter：`defaultRequire: 1` 会直接报错（不静默失效）；mods.toml 已硬锁 JR `[1.3.44,1.3.45)`。
-- 备胎方案：`src/main/java/net/example/jrtameall/mixin/DinosaurEntityMixin.java`（注释态），启用方式见文件头注释。
+- If JR updates and changes the getters: `defaultRequire: 1` will crash (fail loud, not silently); mods.toml already hard-locks JR to `[1.3.44,1.3.45)`.
+- Fallback plan: `src/main/java/net/example/jrtameall/mixin/DinosaurEntityMixin.java` (commented out; see the file header for how to enable).
