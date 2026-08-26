@@ -78,7 +78,7 @@ Jurassic Reborn 自带"孵化印随"驯服系统：孵化蛋右击孵化时（�
 # 需要：本机 JDK 17（启动 Gradle），Gradle 会自动下载 Temurin 21 作为工具链
 # maven.neoforged.net 需走本地代理（gradle.properties 中已配置 127.0.0.1:7892）
 JAVA_HOME="C:\Users\Mzdb\.jdks\ms-17.0.19" ./gradlew build
-# 产物：build/libs/jrtameall-1.4.0.jar（约 40KB，只含本 mod 代码）
+# 产物：build/libs/jrtameall-1.4.0.jar（约 75KB，只含本 mod 代码）
 ```
 
 开发运行：`./gradlew runClient`（mods 放在 `run/mods/`）。

@@ -78,7 +78,7 @@ Put all of the following files into the mods folder (Minecraft 1.21.1 + NeoForge
 # Requires: local JDK 17 (to start Gradle); Gradle will auto-download Temurin 21 as the toolchain
 # maven.neoforged.net needs a local proxy (already configured in gradle.properties as 127.0.0.1:7892)
 JAVA_HOME="C:\Users\Mzdb\.jdks\ms-17.0.19" ./gradlew build
-# Output: build/libs/jrtameall-1.4.0.jar (~40KB, this mod's code only)
+# Output: build/libs/jrtameall-1.4.0.jar (~75KB, this mod's code only)
 ```
 
 Dev run: `./gradlew runClient` (put mods in `run/mods/`).
